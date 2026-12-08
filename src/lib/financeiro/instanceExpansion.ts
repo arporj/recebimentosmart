@@ -30,6 +30,8 @@ export interface RawFinancialTransaction {
   account_name?: string;
   destination_account_type?: string;
   destination_account_name?: string;
+  shared_by_user_id?: string | null;
+  shared_status?: string | null;
 }
 
 export interface TransactionInstance extends RawFinancialTransaction {

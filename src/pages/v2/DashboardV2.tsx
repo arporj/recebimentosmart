@@ -38,6 +38,7 @@ import toast from 'react-hot-toast';
 import { expandTransactionInstances, type TransactionInstance as FinanceiroTransactionInstance } from '../../lib/financeiro/instanceExpansion';
 import { groupCreditCardInvoices, buildInvoiceSummaryInstances } from '../../lib/financeiro/invoiceGrouping';
 import { computeAccountBalanceAsOf, computeRunningBalance } from '../../lib/financeiro/balanceCalculator';
+import { semCompartilhadosNaoAceitos } from '../../lib/financeiro/compartilhados';
 
 interface FinancialAccount {
   id: string;
@@ -174,7 +175,7 @@ const DashboardV2 = () => {
         .order('date', { ascending: true });
 
       if (txError) throw txError;
-      setTransactions((txData as any) || []);
+      setTransactions(semCompartilhadosNaoAceitos<any>(txData as any));
 
       // 3. Buscar os templates de recorrência ativos do usuário (para projeção virtual futura)
       const { data: templateData, error: templateError } = await supabase
