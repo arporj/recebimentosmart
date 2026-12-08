@@ -10,23 +10,14 @@
 // balanceCalculator.ts — o saldo é fixado ANTES de mover a linha, então mover onde ela aparece
 // nunca desloca quando o valor é descontado/somado. Ver balanceCalculator.test.ts.
 import { describe, it, expect } from 'vitest';
-import { parseISO, isSameMonth } from 'date-fns';
-import { expandTransactionInstances } from '../instanceExpansion';
+import { buildOverdueRolloverInstances } from '../instanceExpansion';
 
 describe('overdueRolloverInstances (lógica de FinancialTransactionsV2)', () => {
   const today = new Date(2026, 6, 7, 12, 0, 0); // 07/07/2026 local
   const currentMonth = new Date(2026, 6, 1); // mês visualizado = mês real atual (julho)
 
   function computeOverdueRollover(transactions: any[]) {
-    const rolled = expandTransactionInstances(transactions, [], {
-      horizonEnd: new Date(2026, 6, 31),
-      rollOverUnpaidToToday: true,
-      today,
-    });
-    return rolled.filter(t =>
-      t.originalInstanceDate !== t.instanceDate &&
-      !isSameMonth(parseISO(t.originalInstanceDate), currentMonth)
-    );
+    return buildOverdueRolloverInstances(transactions, currentMonth, today);
   }
 
   it('empurra pra hoje um lançamento pendente de um mês já fechado (junho)', () => {
@@ -65,5 +56,32 @@ describe('overdueRolloverInstances (lógica de FinancialTransactionsV2)', () => 
       { id: 'e', type: 'expense', amount: 100, date: '2026-08-15', status: 'pending' },
     ];
     expect(computeOverdueRollover(txs as any)).toHaveLength(0);
+  });
+
+  it('não empurra nada quando o mês visualizado não é o mês atual', () => {
+    const txs = [
+      { id: 'f', type: 'expense', amount: 250, date: '2026-06-07', status: 'pending' },
+    ];
+    expect(buildOverdueRolloverInstances(txs as any, new Date(2026, 7, 1), today)).toHaveLength(0);
+  });
+
+  // Regressão: a linha empurrada era marcada isVirtual: true. A modal de edição e as ações
+  // "Confirmar hoje" / confirmar em lote tratam isVirtual como "ocorrência ainda não gravada"
+  // e INSEREM um filho novo (parent_id = id do original) em vez de atualizar o registro. Editar
+  // a data de um lançamento atrasado deixava o original pendente no mês passado e criava uma
+  // cópia na data nova; confirmar criava uma cópia paga e o original seguia atrasado.
+  it('a linha empurrada é o próprio registro físico (isVirtual false), para editar/confirmar sem duplicar', () => {
+    const txs = [
+      { id: 'orig', type: 'income', amount: 100, date: '2026-06-30', status: 'pending', modalidade: 'unica' },
+      { id: 'filha', parent_id: 'tpl', installment_current: 4, type: 'expense', amount: 50, date: '2026-05-10', status: 'pending' },
+    ];
+    const result = computeOverdueRollover(txs as any);
+    expect(result).toHaveLength(2);
+    for (const t of result) {
+      expect(t.isVirtual).toBe(false);
+      expect(t.isOverdueRollover).toBe(true);
+    }
+    // id preservado: é por ele que a edição/confirmação atualiza o registro original
+    expect(result.map(t => t.id).sort()).toEqual(['filha', 'orig']);
   });
 });
