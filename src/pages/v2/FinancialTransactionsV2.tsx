@@ -39,7 +39,7 @@ import { TransactionSummaryModal } from '../../components/v2/TransactionSummaryM
 import CloseBillModal, { type BillTransferInfo } from '../../components/v2/CloseBillModal';
 import { ShareTransactionsModalV2 } from '../../components/v2/ShareTransactionsModalV2';
 import { calcularMesFatura } from '../../lib/financeiro/faturaUtils';
-import { expandTransactionInstances, type TransactionInstance as FinanceiroTransactionInstance } from '../../lib/financeiro/instanceExpansion';
+import { expandTransactionInstances, buildOverdueRolloverInstances, type TransactionInstance as FinanceiroTransactionInstance } from '../../lib/financeiro/instanceExpansion';
 import { groupCreditCardInvoices, buildInvoiceSummaryInstances } from '../../lib/financeiro/invoiceGrouping';
 import { editarFatura } from '../../lib/financeiro/pagarFatura';
 import { computeAccountBalanceAsOf, computeRunningBalanceWithTodayRollover } from '../../lib/financeiro/balanceCalculator';
@@ -805,15 +805,10 @@ const FinancialTransactionsV2 = () => {
   // já existente e testado de instanceExpansion.ts (mesmo usado pelo Dashboard), mas isolado
   // aqui: nunca entra em monthInstances/totals (o Resumo Mensal e o saldo acumulado continuam
   // baseados só na data real do lançamento) — é puramente um alerta visual com o badge de dias.
+  // A linha empurrada é o próprio registro físico (isVirtual: false): editá-la/confirmá-la
+  // atualiza o original em vez de inserir uma cópia (ver buildOverdueRolloverInstances).
   const overdueRolloverInstances = useMemo((): TransactionInstance[] => {
-    if (!isSameMonth(currentMonth, today)) return [];
-    const rolled = expandTransactionInstances(transactions, [], {
-      horizonEnd: endOfMonth(currentMonth),
-      rollOverUnpaidToToday: true,
-    }) as unknown as TransactionInstance[];
-    return rolled
-      .filter(t => t.originalInstanceDate !== t.instanceDate && !isSameMonth(parseISO(t.originalInstanceDate), currentMonth))
-      .map(t => ({ ...t, isVirtual: true, isOverdueRollover: true }));
+    return buildOverdueRolloverInstances(transactions, currentMonth, today) as unknown as TransactionInstance[];
   }, [transactions, currentMonth]);
 
   const totals = useMemo(() => {

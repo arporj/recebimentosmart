@@ -3,7 +3,7 @@
 // (allInstancesUpToMonth) e DashboardV2.tsx (expandedInstances), com pequenas divergências
 // silenciosas entre as duas cópias.
 
-import { parseISO, isBefore, isSameDay, addDays, addWeeks, addMonths, addYears, isAfter } from 'date-fns';
+import { parseISO, isBefore, isSameDay, isSameMonth, endOfMonth, addDays, addWeeks, addMonths, addYears, isAfter } from 'date-fns';
 
 export interface RawFinancialTransaction {
   id: string;
@@ -180,4 +180,31 @@ export function expandTransactionInstances(
     if (dateCompare !== 0) return dateCompare;
     return (a.id ?? '').localeCompare(b.id ?? '');
   });
+}
+
+/**
+ * Lançamentos pendentes de meses JÁ FECHADOS, "empurrados" visualmente para hoje como
+ * alerta de atraso (linha com bolinha vermelha + badge de dias). Usado pela lista de
+ * lançamentos (FinancialTransactionsV2) apenas quando o mês visualizado é o mês atual.
+ *
+ * As instâncias devolvidas são o PRÓPRIO registro físico exibido em outra data — nunca uma
+ * ocorrência virtual. Por isso `isVirtual` é sempre false: marcá-las como virtuais fazia a
+ * UI tratá-las como ocorrências ainda não materializadas, e editar / confirmar / confirmar
+ * em lote INSERIA um novo filho (parent_id = id do original) em vez de atualizar o registro,
+ * deixando o original pendente no passado e uma cópia na data nova (lançamento duplicado).
+ */
+export function buildOverdueRolloverInstances(
+  transactions: RawFinancialTransaction[],
+  currentMonth: Date,
+  today: Date = new Date(),
+): TransactionInstance[] {
+  if (!isSameMonth(currentMonth, today)) return [];
+  const rolled = expandTransactionInstances(transactions, [], {
+    horizonEnd: endOfMonth(currentMonth),
+    rollOverUnpaidToToday: true,
+    today,
+  });
+  return rolled
+    .filter(t => t.originalInstanceDate !== t.instanceDate && !isSameMonth(parseISO(t.originalInstanceDate), currentMonth))
+    .map(t => ({ ...t, isVirtual: false, isOverdueRollover: true }));
 }
