@@ -17,6 +17,7 @@ import ConfirmModal from '../../components/v2/ConfirmModal';
 import { ModalOpcaoRecorrente } from '../../components/financeiro/ModalOpcaoRecorrente';
 import { deletarTransacao } from '../../lib/financeiro/deletarTransacao';
 import { reabrirFatura } from '../../lib/financeiro/pagarFatura';
+import { semCompartilhadosNaoAceitos } from '../../lib/financeiro/compartilhados';
 import { BRAZILIAN_BANKS } from '../../constants/banks';
 
 interface Account {
@@ -269,7 +270,7 @@ const CreditCardV2 = () => {
         .eq('is_template', false)
         .order('date', { ascending: true });
       if (error) throw error;
-      const mapped = (data || []).map((t: any) => ({
+      const mapped = semCompartilhadosNaoAceitos(data as any[]).map((t: any) => ({
         ...t,
         account: t.account_name ? { name: t.account_name, type: t.account_type } : null,
         destination_account: t.destination_account_name ? { name: t.destination_account_name, type: t.destination_account_type } : null,

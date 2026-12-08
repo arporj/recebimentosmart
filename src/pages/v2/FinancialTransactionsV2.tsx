@@ -43,6 +43,7 @@ import { expandTransactionInstances, type TransactionInstance as FinanceiroTrans
 import { groupCreditCardInvoices, buildInvoiceSummaryInstances } from '../../lib/financeiro/invoiceGrouping';
 import { editarFatura } from '../../lib/financeiro/pagarFatura';
 import { computeAccountBalanceAsOf, computeRunningBalanceWithTodayRollover } from '../../lib/financeiro/balanceCalculator';
+import { semCompartilhadosNaoAceitos } from '../../lib/financeiro/compartilhados';
 
 
 const getDaysDifference = (original: string, current: string): number => {
@@ -320,7 +321,7 @@ const FinancialTransactionsV2 = () => {
 
       if (error) throw error;
 
-      const mappedData = ((data || []) as ViewTransactionRow[]).map((t) => ({
+      const mappedData = semCompartilhadosNaoAceitos((data || []) as ViewTransactionRow[]).map((t) => ({
         ...t,
         account_id: t.account_id || 'sem-conta',
         account: t.account_name ? { name: t.account_name, type: t.account_type } : { name: 'Sem Conta', type: 'checking' },

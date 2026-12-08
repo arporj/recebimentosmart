@@ -12,6 +12,7 @@ import { format, subDays, addDays, parseISO, startOfMonth, endOfMonth, addMonths
 import { expandTransactionInstances, type RawFinancialTransaction } from '../financeiro/instanceExpansion';
 import { groupCreditCardInvoices, type CreditCardAccountLike } from '../financeiro/invoiceGrouping';
 import { computeAccountBalanceAsOf } from '../financeiro/balanceCalculator';
+import { semCompartilhadosNaoAceitos } from '../financeiro/compartilhados';
 import type {
   ArtieToolCall,
   ArtieToolResult,
@@ -381,7 +382,7 @@ async function executeGetAccountBalance(
       account_type: t.account?.type || 'checking',
     }));
 
-    const instances = expandTransactionInstances((txRes.data as unknown as RawFinancialTransaction[]) || [], mappedTemplates, {
+    const instances = expandTransactionInstances(semCompartilhadosNaoAceitos(txRes.data as unknown as RawFinancialTransaction[]), mappedTemplates, {
       horizonEnd: endOfMonth(asOfDate),
     });
     const invoiceGroups = groupCreditCardInvoices(instances, (cardsRes.data as unknown as CreditCardAccountLike[]) || [], { onlyConfirmed });
@@ -437,7 +438,7 @@ async function loadInvoiceGroups(userId: string) {
     account_type: t.account?.type || 'checking',
   }));
 
-  const instances = expandTransactionInstances((txRes.data as unknown as RawFinancialTransaction[]) || [], mappedTemplates, {
+  const instances = expandTransactionInstances(semCompartilhadosNaoAceitos(txRes.data as unknown as RawFinancialTransaction[]), mappedTemplates, {
     horizonEnd: endOfMonth(addMonths(new Date(), 2)),
   });
   const cards = (cardsRes.data as unknown as CardRow[]) || [];
